@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>サロン集客分析ダッシュボード</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Custom Font for Japanese readability */
+        body {
+            font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+            background-color: #f5f5f4; /* Stone 100 - Warm Neutral */
+            color: #44403c; /* Stone 700 */
+        }
+        
+        /* Chart Container Utilities */
+        .chart-wrapper {
+            position: relative;
+            width: 100%;
+            height: 300px;
+            max-height: 400px;
+            margin: 0 auto;
+        }
+        
+        @media (min-width: 768px) {
+            .chart-wrapper {
+                height: 350px;
+            }
+        }
+
+        /* Custom Scrollbar for tables */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #d6d3d1; 
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #a8a29e; 
+        }
+    </style>
+    <!-- Chosen Palette: Warm Stone & Muted Earth. 
+         Background: #f5f5f4 (Stone 100)
+         Primary Text: #44403c (Stone 700)
+         Accents: #0d9488 (Teal 600) for positive/primary data, #f43f5e (Rose 500) for alerts/CPA, #eab308 (Yellow 500) for comparisons.
+         Reason: Creates a calm, professional, "consultant" atmosphere that is easy on the eyes for data analysis.
+    -->
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Application Structure Plan:
+         1. Header: Professional branding, role context ("Consultant View"), and global date context.
+         2. Store Navigation: Tab-based selector to switch analysis context between the 5 stores instantly.
+         3. Consultant Summary (The "Insight" Section): A text-based analysis block that dynamically highlights key performance indicators (Good/Bad) to simulate a consultant's report.
+         4. KPI Cards: 4 key metrics (Total New, Avg CPA, Avg Unit Price, Total Top PV) for quick health check.
+         5. Visual Analysis Section (The Core):
+            - Chart A: Attraction Strength (PV vs Benchmark) - Line Chart.
+            - Chart B: Acquisition Cost vs Value (CPA vs Unit Price) - Bar/Line Combo.
+            - Chart C: Funnel Efficiency (Coupon PV vs New Customers) - Mixed.
+         6. Data Detail: A scrollable table for raw number verification.
+         
+         Why this structure?
+         It mimics a consultation flow: "Here is the summary (Header/Tabs), here is my diagnosis (Text), here are the key numbers (Cards), and here is the proof (Charts/Table)."
+    -->
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-stone-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-stone-800 text-white p-2 rounded-md font-bold text-xl">B</div>
+                <div>
+                    <h1 class="text-lg font-bold text-stone-800">サロン集客分析レポート 2025</h1>
+                    <p class="text-xs text-stone-500">データ範囲: 1月 - 12月 (12月は18日時点)</p>
+                </div>
+            </div>
+            <div class="hidden md:block text-sm text-stone-500 font-medium">
+                コンサルタント用ダッシュボード
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+
+        <!-- Store Selector -->
+        <div class="mb-8">
+            <label for="storeSelect" class="block text-sm font-medium text-stone-700 mb-2 md:hidden">店舗を選択</label>
+            <div class="flex flex-wrap gap-2 md:gap-4 p-1 bg-stone-200 rounded-lg md:inline-flex w-full md:w-auto" id="storeTabsContainer">
+                <!-- Tabs injected by JS -->
+            </div>
+        </div>
+
+        <!-- Consultant Insight Section -->
+        <section class="mb-8 bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+            <div class="bg-stone-50 px-6 py-4 border-b border-stone-100 flex items-center gap-2">
+                <span class="text-xl">💡</span>
+                <h2 class="font-bold text-stone-800">コンサルタントの診断メモ</h2>
+            </div>
+            <div class="p-6">
+                <p id="consultantText" class="text-stone-600 leading-relaxed text-lg">
+                    <!-- Dynamic content -->
+                    データを読み込んでいます...
+                </p>
+            </div>
+        </section>
+
+        <!-- KPI Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <!-- Card 1 -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-teal-500">
+                <p class="text-sm text-stone-500 font-medium mb-1">年間新規集客数</p>
+                <div class="flex items-end gap-2">
+                    <h3 class="text-3xl font-bold text-stone-800" id="kpiNewTotal">--</h3>
+                    <span class="text-sm text-stone-400 mb-1">名</span>
+                </div>
+            </div>
+            <!-- Card 2 -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-rose-400">
+                <p class="text-sm text-stone-500 font-medium mb-1">平均CPA</p>
+                <div class="flex items-end gap-2">
+                    <h3 class="text-3xl font-bold text-stone-800" id="kpiAvgCpa">--</h3>
+                    <span class="text-sm text-stone-400 mb-1">円</span>
+                </div>
+            </div>
+            <!-- Card 3 -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-indigo-400">
+                <p class="text-sm text-stone-500 font-medium mb-1">平均予約単価</p>
+                <div class="flex items-end gap-2">
+                    <h3 class="text-3xl font-bold text-stone-800" id="kpiAvgUnit">--</h3>
+                    <span class="text-sm text-stone-400 mb-1">円</span>
+                </div>
+            </div>
+            <!-- Card 4 -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border-l-4 border-amber-400">
+                <p class="text-sm text-stone-500 font-medium mb-1">TOPページ総PV</p>
+                <div class="flex items-end gap-2">
+                    <h3 class="text-3xl font-bold text-stone-800" id="kpiTotalPv">--</h3>
+                    <span class="text-sm text-stone-400 mb-1">PV</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            
+            <!-- Chart 1: Attraction Power -->
+            <section class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                <div class="mb-4">
+                    <h3 class="text-lg font-bold text-stone-800">集客力分析 (PV推移)</h3>
+                    <p class="text-sm text-stone-500">自社サロンTOPページPVとエリア平均の比較</p>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="pvChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Chart 2: Cost & Unit Price -->
+            <section class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                <div class="mb-4">
+                    <h3 class="text-lg font-bold text-stone-800">費用対効果・質 (CPA vs 単価)</h3>
+                    <p class="text-sm text-stone-500">顧客獲得コストと予約単価のバランス</p>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="financialChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Chart 3: Coupon Conversion -->
+            <section class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 lg:col-span-2">
+                <div class="mb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center">
+                    <div>
+                        <h3 class="text-lg font-bold text-stone-800">クーポン閲覧と獲得推移</h3>
+                        <p class="text-sm text-stone-500">クーポンPV（関心度）と実際の新規獲得数の相関</p>
+                    </div>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="conversionChart"></canvas>
+                </div>
+            </section>
+        </div>
+
+        <!-- Raw Data Table -->
+        <section class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-stone-100 bg-stone-50">
+                <h3 class="text-lg font-bold text-stone-800">月次詳細データ</h3>
+            </div>
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-sm text-left text-stone-600 whitespace-nowrap">
+                    <thead class="text-xs text-stone-700 uppercase bg-stone-100 border-b border-stone-200">
+                        <tr>
+                            <th class="px-6 py-3 font-medium">月度</th>
+                            <th class="px-6 py-3 font-medium text-right">TOP PV(自)</th>
+                            <th class="px-6 py-3 font-medium text-right text-stone-400">TOP PV(均)</th>
+                            <th class="px-6 py-3 font-medium text-right">クーポンPV(自)</th>
+                            <th class="px-6 py-3 font-medium text-right text-stone-400">クーポンPV(均)</th>
+                            <th class="px-6 py-3 font-medium text-right font-bold text-teal-600">新規数</th>
+                            <th class="px-6 py-3 font-medium text-right">CPA</th>
+                            <th class="px-6 py-3 font-medium text-right">予約単価</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody" class="divide-y divide-stone-100">
+                        <!-- JS injected rows -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-stone-800 text-stone-400 py-6 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center text-sm">
+            <p>&copy; 2025 Salon Analysis Tool. Generated for internal review.</p>
+        </div>
+    </footer>
+
+    <!-- Visualization & Content Choices:
+         1. Line Chart (PV): Goal: Compare against benchmark. Standard line chart is best for time-series comparison.
+         2. Combo Chart (CPA/Unit): Goal: Evaluate financial health. Bars for Unit Price (revenue proxy) and Line for CPA (cost) allows checking if cost exceeds value clearly.
+         3. Mixed Chart (Conversion): Goal: Show correlation. Coupon PV (Bar) vs New Customers (Line) on dual axes helps identify if high interest (PV) leads to bookings.
+         4. NO SVG/Mermaid used. Purely Chart.js on Canvas.
+    -->
+
+    <script>
+        // --- Data Layer ---
+        // Raw data extracted from source
+        const months = ['2025/01', '2025/02', '2025/03', '2025/04', '2025/05', '2025/06', '2025/07', '2025/08', '2025/09', '2025/10', '2025/11', '2025/12'];
+        
+        const rawData = {
+            omiya: {
+                name: "大宮店",
+                topPv: [2001,1453,1414,1649,2163,1545,1951,1736,1578,1967,1307,1066],
+                topPvAvg: [1663,1236,1232,1288,1615,1265,1586,1272,1207,1388,1068,867],
+                couponPv: [909,564,538,684,1014,638,880,890,792,860,538,480],
+                couponPvAvg: [763,553,555,555,759,631,727,605,558,641,492,405],
+                newCust: [17,10,11,15,21,17,18,24,8,10,8,15],
+                cpa: [3235,5500,5000,3667,2619,3235,3056,2292,6875,5500,6875,3667],
+                unitPrice: [4854,4500,4544,4383,3703,3719,4644,5786,6664,6227,4496,5649]
+            },
+            ageo: {
+                name: "上尾店",
+                topPv: [1531,1056,1006,1141,1423,1060,1319,1063,940,1169,763,694],
+                topPvAvg: [1166,853,831,885,1064,897,1154,882,881,987,743,582],
+                couponPv: [669,494,536,511,736,514,647,593,503,624,452,375],
+                couponPvAvg: [544,390,374,384,526,460,520,421,405,439,318,271],
+                newCust: [4,5,7,8,7,4,6,4,4,9,4,7], // Extracted carefully from messy row
+                cpa: [11000,8800,6286,5500,6286,11000,7333,11000,11000,4889,11000,6286],
+                unitPrice: [3696,5590,2879,3836,2111,887,3604,2083,1161,2618,1592,2797]
+            },
+            ginza: {
+                name: "銀座店",
+                topPv: [1507,1132,942,1059,1145,893,1338,1158,999,924,850,658],
+                topPvAvg: [1758,1370,1354,1417,1734,1413,1687,1384,1380,1664,1244,964],
+                couponPv: [630,487,441,387,536,448,513,500,418,394,376,298],
+                couponPvAvg: [855,677,656,650,855,750,846,665,644,770,566,427],
+                newCust: [5,3,5,1,3,3,6,4,3,3,3,4],
+                cpa: [11000,18333,11000,55000,18333,18333,9167,13750,18333,18333,18333,13750],
+                unitPrice: [6880,8893,6910,1650,1778,2762,2804,4189,1330,7325,3990,10836]
+            },
+            koshigaya: {
+                name: "越谷店",
+                topPv: [1524,1017,1254,1378,1782,1440,1633,1276,1060,1425,991,814],
+                topPvAvg: [1265,967,936,1000,1204,990,1293,981,972,1116,874,691],
+                couponPv: [741,500,604,655,1045,833,908,674,559,789,574,394],
+                couponPvAvg: [645,504,456,484,671,527,661,535,518,590,479,361],
+                newCust: [5,6,5,8,8,16,10,12,4,13,7,8],
+                cpa: [8800,7333,8800,5500,5500,2750,4400,3667,11000,3385,6286,5500],
+                unitPrice: [5480,6230,3322,4700,3783,3300,2280,2846,2123,3900,4505,5324]
+            },
+            kawagoe: {
+                name: "川越店",
+                topPv: [1442,1272,1318,1234,1310,1072,1408,1122,992,992,802,674],
+                topPvAvg: [1252,932,938,983,1228,1006,1320,1008,1015,1141,850,684],
+                couponPv: [661,636,649,478,609,574,606,503,454,477,406,338],
+                couponPvAvg: [612,462,439,448,638,564,633,500,494,543,421,348],
+                newCust: [5,9,9,10,6,9,10,3,0,3,6,3],
+                cpa: [8800,4889,4889,4400,7333,4889,4400,14667,0,14667,7333,14667],
+                unitPrice: [1736,2192,2033,4800,4633,1213,1352,800,0,1467,2710,4876]
+            }
+        };
+
+        // --- Application State ---
+        let currentStoreId = 'omiya';
+        let charts = {}; // Store chart instances
+
+        // --- Utils ---
+        const formatCurrency = (val) => `¥${val.toLocaleString()}`;
+        const sum = (arr) => arr.reduce((a, b) => a + b, 0);
+        const avg = (arr) => Math.round(sum(arr) / arr.length);
+
+        // --- Logic: Analysis Generation ---
+        function generateInsight(storeId, data) {
+            const annualNew = sum(data.newCust);
+            const annualPv = sum(data.topPv);
+            const avgCpa = avg(data.cpa.filter(c => c > 0)); // Exclude 0 for cleaner avg
+            const avgUnit = avg(data.unitPrice.filter(u => u > 0));
+            
+            // Determine trends
+            const recentNew = data.newCust.slice(-3); // Last 3 months
+            const recentAvgNew = avg(recentNew);
+            const earlyAvgNew = avg(data.newCust.slice(0, 3));
+            const momentum = recentAvgNew > earlyAvgNew ? "上昇傾向" : "落ち着き";
+
+            let diagnosis = "";
+            
+            // Specific store logic based on Consultant persona
+            if (storeId === 'ginza') {
+                diagnosis = `銀座店はCPAが高止まりしており（平均${formatCurrency(avgCpa)}）、特に4月のCPA高騰が顕著です。エリア平均PVと比較して自社PVが下回る月が多く、競争激化が見られます。ただし、予約単価は高い月もあり（例：12月）、高単価顧客へのアプローチに活路があります。`;
+            } else if (storeId === 'omiya') {
+                diagnosis = `大宮店は全体的に安定しており、特に5月以降のPV獲得が順調です。エリア平均を一貫して上回る集客力（TOP PV）を持っています。8月のCPA（${formatCurrency(data.cpa[7])}）が非常に優秀で、この時期の施策を分析し横展開すべきです。`;
+            } else if (storeId === 'kawagoe') {
+                diagnosis = `川越店は9月に新規獲得が0件となるなど、秋口に苦戦が見られました。単価も全体的に低めで推移しており、安売り競争に巻き込まれている可能性があります。PV自体は平均並みを維持しているため、クーポン内容や予約導線の見直しが急務です。`;
+            } else if (storeId === 'ageo') {
+                diagnosis = `上尾店はPV数で平均を上回る月が多く、集客ポテンシャルがあります。ただし予約単価の変動が激しく（6月は¥887など）、キャンペーン依存度が高い恐れがあります。CPAを安定させつつ、LTVの高い顧客層を狙うフェーズです。`;
+            } else if (storeId === 'koshigaya') {
+                diagnosis = `越谷店は6月に新規16名を獲得し、その月のCPAも¥2,750と非常に高いパフォーマンスを発揮しました。5月〜7月の繁忙期に強く、この成功パターンを閑散期（11月など）にどう適用するかが課題です。全体的に優良店と言えます。`;
+            }
+
+            return `<strong>【${data.name} 2025年総括】</strong><br>${diagnosis}<br><span class="text-sm text-stone-500 mt-2 block">年間新規獲得: ${annualNew}名 / 平均単価: ${formatCurrency(avgUnit)}</span>`;
+        }
+
+        // --- Render Functions ---
+
+        function renderKPIs(data) {
+            const annualNew = sum(data.newCust);
+            const avgCpa = Math.round(data.cpa.reduce((a,b)=>a+b,0) / data.cpa.length);
+            const avgUnit = Math.round(data.unitPrice.reduce((a,b)=>a+b,0) / data.unitPrice.length);
+            const totalPv = sum(data.topPv);
+
+            // Animate numbers simple logic
+            document.getElementById('kpiNewTotal').textContent = annualNew.toLocaleString();
+            document.getElementById('kpiAvgCpa').textContent = avgCpa.toLocaleString();
+            document.getElementById('kpiAvgUnit').textContent = avgUnit.toLocaleString();
+            document.getElementById('kpiTotalPv').textContent = totalPv.toLocaleString();
+            
+            document.getElementById('consultantText').innerHTML = generateInsight(currentStoreId, data);
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('dataTableBody');
+            tbody.innerHTML = '';
+            
+            months.forEach((m, i) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-stone-50 transition-colors";
+                // Formatting helper
+                const num = (n) => n.toLocaleString();
+                
+                // Highlight logic
+                const pvClass = data.topPv[i] > data.topPvAvg[i] ? "text-teal-600 font-bold" : "text-stone-500";
+                
+                tr.innerHTML = `
+                    <td class="px-6 py-4 font-medium text-stone-800">${m}</td>
+                    <td class="px-6 py-4 text-right ${pvClass}">${num(data.topPv[i])}</td>
+                    <td class="px-6 py-4 text-right text-stone-400 text-xs">${num(data.topPvAvg[i])}</td>
+                    <td class="px-6 py-4 text-right">${num(data.couponPv[i])}</td>
+                    <td class="px-6 py-4 text-right text-stone-400 text-xs">${num(data.couponPvAvg[i])}</td>
+                    <td class="px-6 py-4 text-right font-bold text-stone-800">${data.newCust[i]}</td>
+                    <td class="px-6 py-4 text-right text-stone-600">¥${num(data.cpa[i])}</td>
+                    <td class="px-6 py-4 text-right text-stone-600">¥${num(data.unitPrice[i])}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function initCharts(data) {
+            // Common Chart Config
+            Chart.defaults.font.family = '"Helvetica Neue", Arial, sans-serif';
+            Chart.defaults.color = '#78716c';
+            
+            // 1. PV Chart (Line)
+            const ctxPv = document.getElementById('pvChart').getContext('2d');
+            charts.pv = new Chart(ctxPv, {
+                type: 'line',
+                data: {
+                    labels: months.map(m => m.split('/')[1] + '月'),
+                    datasets: [
+                        {
+                            label: '自社 TOP PV',
+                            data: data.topPv,
+                            borderColor: '#0d9488', // Teal 600
+                            backgroundColor: '#0d9488',
+                            borderWidth: 2,
+                            tension: 0.3,
+                            pointRadius: 3
+                        },
+                        {
+                            label: 'エリア平均 TOP PV',
+                            data: data.topPvAvg,
+                            borderColor: '#d6d3d1', // Stone 300
+                            backgroundColor: '#d6d3d1',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            tension: 0.3,
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: { mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f5f5f4' } }
+                    }
+                }
+            });
+
+            // 2. Financial Chart (Combo: Bar + Line)
+            const ctxFin = document.getElementById('financialChart').getContext('2d');
+            charts.fin = new Chart(ctxFin, {
+                type: 'bar',
+                data: {
+                    labels: months.map(m => m.split('/')[1] + '月'),
+                    datasets: [
+                        {
+                            label: '予約単価',
+                            data: data.unitPrice,
+                            backgroundColor: '#e0e7ff', // Indigo 100
+                            hoverBackgroundColor: '#818cf8',
+                            yAxisID: 'y',
+                            order: 2
+                        },
+                        {
+                            label: 'CPA (獲得コスト)',
+                            data: data.cpa,
+                            type: 'line',
+                            borderColor: '#f43f5e', // Rose 500
+                            pointBackgroundColor: '#f43f5e',
+                            borderWidth: 2,
+                            tension: 0.1,
+                            yAxisID: 'y1',
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: { mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        y: { 
+                            type: 'linear', display: true, position: 'left',
+                            title: { display: true, text: '単価 (円)' },
+                            grid: { display: false }
+                        },
+                        y1: {
+                            type: 'linear', display: true, position: 'right',
+                            title: { display: true, text: 'CPA (円)' },
+                            grid: { color: '#f5f5f4' }
+                        }
+                    }
+                }
+            });
+
+            // 3. Conversion Chart (Mixed)
+            const ctxConv = document.getElementById('conversionChart').getContext('2d');
+            charts.conv = new Chart(ctxConv, {
+                type: 'bar',
+                data: {
+                    labels: months.map(m => m.split('/')[1] + '月'),
+                    datasets: [
+                        {
+                            label: 'クーポン閲覧 (PV)',
+                            data: data.couponPv,
+                            backgroundColor: '#ccfbf1', // Teal 100
+                            hoverBackgroundColor: '#2dd4bf',
+                            yAxisID: 'y',
+                            order: 2
+                        },
+                        {
+                            label: '新規予約獲得数',
+                            data: data.newCust,
+                            type: 'line',
+                            borderColor: '#f59e0b', // Amber 500
+                            backgroundColor: '#f59e0b',
+                            borderWidth: 2,
+                            yAxisID: 'y1',
+                            tension: 0.3,
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    },
+                    scales: {
+                        y: {
+                            position: 'left',
+                            title: { display: true, text: 'PV数' },
+                            grid: { display: false }
+                        },
+                        y1: {
+                            position: 'right',
+                            title: { display: true, text: '獲得人数' },
+                            grid: { color: '#f5f5f4' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCharts(data) {
+            // PV Chart
+            charts.pv.data.datasets[0].data = data.topPv;
+            charts.pv.data.datasets[1].data = data.topPvAvg;
+            charts.pv.update();
+
+            // Financial Chart
+            charts.fin.data.datasets[0].data = data.unitPrice;
+            charts.fin.data.datasets[1].data = data.cpa;
+            charts.fin.update();
+
+            // Conversion Chart
+            charts.conv.data.datasets[0].data = data.couponPv;
+            charts.conv.data.datasets[1].data = data.newCust;
+            charts.conv.update();
+        }
+
+        function createTabs() {
+            const container = document.getElementById('storeTabsContainer');
+            Object.keys(rawData).forEach(key => {
+                const store = rawData[key];
+                const btn = document.createElement('button');
+                btn.className = `flex-1 px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 ${key === currentStoreId ? 'bg-white shadow-sm text-stone-800' : 'text-stone-500 hover:text-stone-700'}`;
+                btn.textContent = store.name;
+                btn.onclick = () => switchStore(key);
+                container.appendChild(btn);
+            });
+        }
+
+        function switchStore(storeId) {
+            currentStoreId = storeId;
+            const data = rawData[storeId];
+            
+            // Update UI
+            renderKPIs(data);
+            renderTable(data);
+            updateCharts(data);
+            
+            // Update Tab Styles
+            const container = document.getElementById('storeTabsContainer');
+            Array.from(container.children).forEach((btn, idx) => {
+                const key = Object.keys(rawData)[idx];
+                if (key === storeId) {
+                    btn.className = 'flex-1 px-4 py-2 rounded-md text-sm font-bold bg-white shadow-sm text-stone-800 ring-1 ring-stone-200';
+                } else {
+                    btn.className = 'flex-1 px-4 py-2 rounded-md text-sm font-medium text-stone-500 hover:text-stone-700 hover:bg-stone-200/50';
+                }
+            });
+        }
+
+        // --- Init ---
+        window.addEventListener('DOMContentLoaded', () => {
+            const initialData = rawData[currentStoreId];
+            createTabs();
+            renderKPIs(initialData);
+            renderTable(initialData);
+            initCharts(initialData);
+        });
+
+    </script>
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</body>
+</html>
